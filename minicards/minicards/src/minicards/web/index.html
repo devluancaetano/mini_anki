@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MiniCards</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>mini<span>cards</span></h1>
+    <p class="muted">Um mini-Anki em camadas</p>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>Decks</h2>
+      <form id="deck-form" class="row">
+        <input id="deck-name" placeholder="Nome do novo deck" required>
+        <button>Criar</button>
+      </form>
+      <select id="deck-select" aria-label="Deck atual"></select>
+    </section>
+
+    <section class="panel">
+      <h2>Novo cartão</h2>
+      <form id="card-form">
+        <input id="card-front" placeholder="Frente" required>
+        <input id="card-back" placeholder="Verso" required>
+        <button>Adicionar</button>
+      </form>
+    </section>
+
+    <section class="panel study">
+      <h2>Estudar <span id="due-count" class="badge">0</span></h2>
+      <div id="card-box" class="card-box">
+        <p id="front" class="muted">Crie um deck e adicione cartões.</p>
+        <p id="back" class="answer" hidden></p>
+      </div>
+      <div class="row">
+        <button id="show" disabled>Mostrar resposta</button>
+        <button id="undo" class="ghost">Desfazer</button>
+      </div>
+      <div id="grades" class="row grades" hidden>
+        <button data-grade="again">Errei</button>
+        <button data-grade="hard">Difícil</button>
+        <button data-grade="good">Bom</button>
+        <button data-grade="easy">Fácil</button>
+      </div>
+      <p id="message" class="muted" role="status"></p>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "MiniCards API",
+    "version": "0.1.0",
+    "description": "Contrato entre a interface web e o domínio. Equivale, em espírito, aos arquivos .proto do Anki."
+  },
+  "paths": {
+    "/api/decks": {
+      "get": {"summary": "Lista os decks", "responses": {"200": {"description": "Lista de decks"}}},
+      "post": {"summary": "Cria um deck", "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}}}}}}, "responses": {"201": {"description": "Deck criado"}, "400": {"description": "Nome inválido ou repetido"}}}
+    },
+    "/api/decks/{deck_id}/cards": {
+      "get": {"summary": "Lista os cartões do deck", "parameters": [{"name": "deck_id", "in": "path", "required": true, "schema": {"type": "integer"}}], "responses": {"200": {"description": "Lista de cartões"}, "404": {"description": "Deck não existe"}}},
+      "post": {"summary": "Adiciona um cartão", "parameters": [{"name": "deck_id", "in": "path", "required": true, "schema": {"type": "integer"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["front", "back"], "properties": {"front": {"type": "string"}, "back": {"type": "string"}}}}}}, "responses": {"201": {"description": "Cartão criado"}, "400": {"description": "Dados inválidos"}, "404": {"description": "Deck não existe"}}}
+    },
+    "/api/decks/{deck_id}/due": {
+      "get": {"summary": "Cartões para revisar hoje", "parameters": [{"name": "deck_id", "in": "path", "required": true, "schema": {"type": "integer"}}], "responses": {"200": {"description": "Cartões vencidos"}, "404": {"description": "Deck não existe"}}}
+    },
+    "/api/cards/{card_id}/review": {
+      "post": {"summary": "Registra uma revisão e reagenda o cartão (SM-2)", "parameters": [{"name": "card_id", "in": "path", "required": true, "schema": {"type": "integer"}}], "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["grade"], "properties": {"grade": {"type": "string", "enum": ["again", "hard", "good", "easy"]}}}}}}, "responses": {"200": {"description": "Cartão reagendado"}, "400": {"description": "Nota inválida"}, "404": {"description": "Cartão não existe"}}}
+    },
+    "/api/undo": {
+      "post": {"summary": "Desfaz a última revisão", "responses": {"200": {"description": "Cartão restaurado"}, "409": {"description": "Nada para desfazer"}}}
+    }
+  }
+}
