@@ -1,54 +1,54 @@
-# Arquitetura do MiniCards
+# MiniCards architecture
 
-## Visão geral
+## Overview
 
-Quatro camadas e uma raiz de composição. As setas são chamadas; nada chama para cima.
+MiniCards has four layers and a composition root. Arrows represent calls, and nothing calls upward.
 
-| Camada | Responsabilidade | Pode importar |
+| Layer | Responsibility | May import |
 | --- | --- | --- |
-| Web (`web/`) | Mostrar cartões e coletar respostas | nada (fala com a API por HTTP) |
-| API (`api/`) | Traduzir HTTP/JSON em chamadas ao serviço e erros em status | `domain` |
-| Domínio (`domain/`) | Regras: validação, SM-2, undo, eventos | só a si mesmo |
-| Persistência (`persistence/`) | SQLite, transações | `domain` (modelos, erros) |
-| Add-ons (`addons/`) | Extensões que reagem a eventos | `domain` |
-| Composição (`app.py`) | Monta o grafo de objetos | todas |
+| Web (`web/`) | Show cards and collect answers | nothing (talks to the API over HTTP) |
+| API (`api/`) | Translate HTTP/JSON into service calls, and errors into status codes | `domain` |
+| Domain (`domain/`) | Rules: validation, SM-2, undo, events | only itself |
+| Persistence (`persistence/`) | SQLite and transactions | `domain` (models, errors) |
+| Add-ons (`addons/`) | Extensions that react to events | `domain` |
+| Composition (`app.py`) | Builds the object graph | everything |
 
-Esses limites são verificados por `tests/test_architecture.py`.
+`tests/test_architecture.py` enforces these boundaries.
 
-## Decisões
+## Decisions
 
-1. **Domínio define a porta, a persistência a implementa** (`domain/ports.py`).
-   No Anki o armazenamento fica dentro do núcleo Rust; aqui o domínio não conhece
-   SQLite, o que torna os testes rápidos e permite trocar o banco.
-   *Custo:* a persistência importa tipos do domínio (modelos e erros).
-2. **Unit of Work em `transaction()`.** Revisar um cartão atualiza o cartão e grava
-   a revisão na mesma transação; se algo falhar, nada fica pela metade
-   (`test_failed_review_changes_nothing`). Equivale a `Collection::transact`.
-3. **Undo no serviço, com limite de 30.** O passo só sai da pilha depois de
-   desfeito com sucesso. *Custo:* a pilha vive em memória.
-4. **Eventos isolam falhas.** Um add-on com defeito é registrado em log e não
-   interrompe a revisão (o Anki, em `runHook`, remove o hook e relança o erro).
-5. **Contrato explícito em `openapi.json`**, conferido contra a lista de rotas
-   (`ROUTES`) por teste. É o análogo leve dos `.proto` do Anki.
-6. **Defesas inspiradas no `mediasrv.py`:** arquivos estáticos só de uma lista
-   fixa; POST com `Origin` fora de localhost recebe 403; `Content-Security-Policy`
-   restritiva; a interface usa `textContent` e nunca injeta HTML.
-7. **Intervalo máximo de 36.500 dias.** Os testes mostraram que, sem limite, muitas
-   revisões "fácil" estouravam o tipo de data (bug corrigido, com teste de regressão).
+1. **The domain defines the port and persistence implements it** (`domain/ports.py`).
+   In Anki, storage lives inside the Rust core. Here the domain doesn't know about
+   SQLite, which keeps tests fast and makes the database replaceable.
+   *Cost:* persistence imports domain types (models and errors).
+2. **Unit of Work in `transaction()`.** Reviewing a card updates the card and records
+   the review in the same transaction. If anything fails, nothing is left half-done
+   (`test_failed_review_changes_nothing`). This is equivalent to `Collection::transact`.
+3. **Undo lives in the service, limited to 30 steps.** A step only leaves the stack after
+   it has been undone successfully. *Cost:* the stack lives in memory.
+4. **Events isolate failures.** A faulty add-on is logged and doesn't interrupt the review.
+   Anki's `runHook` removes the hook and re-raises the error instead.
+5. **Explicit contract in `openapi.json`.** A test checks it against the route list
+   (`ROUTES`). It is a lightweight counterpart to Anki's `.proto` files.
+6. **Defenses inspired by `mediasrv.py`.** Static files are served only from a fixed list,
+   a POST whose `Origin` is not localhost gets a 403, the `Content-Security-Policy` is
+   strict, and the UI uses `textContent` and never injects HTML.
+7. **Maximum interval of 36,500 days.** Tests showed that, without a cap, many "easy"
+   reviews in a row overflowed the date type. The bug was fixed and has a regression test.
 
-## Mapeamento com os atributos de qualidade do estudo
+## Mapping to the quality attributes from the study
 
-| Atributo | Onde aparece no MiniCards |
+| Attribute | Where it shows up in MiniCards |
 | --- | --- |
-| Confiabilidade dos dados | `transaction()`, rollback, undo |
-| Modificabilidade | porta `Repository`, `EventBus`, contrato OpenAPI, teste de arquitetura |
-| Segurança | lista fixa de estáticos, checagem de `Origin`, CSP, `textContent` |
-| Desempenho | consulta de vencidos com índice `idx_cards_due(deck_id, due)` |
+| Data reliability | `transaction()`, rollback, undo |
+| Modifiability | `Repository` port, `EventBus`, OpenAPI contract, architecture test |
+| Security | Static-file allowlist, `Origin` check, CSP, `textContent` |
+| Performance | Due-card query backed by the `idx_cards_due(deck_id, due)` index |
 
-## Como estender
+## How to extend it
 
-- **Novo comportamento reativo:** assine um evento no `EventBus` (exemplo em
-  `addons/review_counter.py`), sem editar o domínio.
-- **Novo banco:** implemente `Repository` e injete em `app.create_service`.
-- **Novo endpoint:** adicione a rota em `ROUTES`, o handler `_h_<nome>` e o caminho
-  no `openapi.json` (o teste de contrato avisa se faltar algum).
+- **New reactive behavior:** subscribe to an event on the `EventBus` (see
+  `addons/review_counter.py`) without touching the domain.
+- **New database:** implement `Repository` and inject it in `app.create_service`.
+- **New endpoint:** add the route to `ROUTES`, a `_h_<name>` handler, and the path
+  to `openapi.json`. The contract test flags anything that's missing.
